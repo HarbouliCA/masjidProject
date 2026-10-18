@@ -8,6 +8,18 @@ service cloud.firestore {
     function isStaff()  { return auth_() && role() in ['admin', 'treasurer', 'teacher']; }
     function myFamily() { return request.auth.token.familyId; }
 
+    function validInsuranceDoc(d) {
+      return d.fullName is string && d.fullName.size() > 0
+        && d.identificationNumber is string && d.identificationNumber.size() > 0
+        && d.registrationDate is timestamp
+        && d.endDate is timestamp
+        && d.endDate >= d.registrationDate
+        && d.mobileNumber is string
+        && d.createdAt is timestamp
+        && d.updatedAt is timestamp
+        && d.createdBy is string;
+    }
+
     match /users/{uid} {
       allow read:  if auth_() && (request.auth.uid == uid || isAdmin());
       allow write: if isAdmin();
@@ -63,6 +75,13 @@ service cloud.firestore {
     match /announcements/{id} { allow read: if auth_();  allow write: if isStaff(); }
     match /prayerTimes/{id}   { allow read: if true;     allow write: if false; }
     match /auditLog/{id}      { allow read: if isAdmin(); allow write: if false; }
+
+    // insurance / registration list — admin only
+    match /insurance/{id} {
+      allow read:            if isAdmin();
+      allow create, update:  if isAdmin() && validInsuranceDoc(request.resource.data);
+      allow delete:          if isAdmin();
+    }
 
     match /{document=**} { allow read, write: if false; }
   }

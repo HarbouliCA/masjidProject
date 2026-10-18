@@ -24,6 +24,7 @@ export default async function LocaleLayout({
     { href: `/${locale}`, label: t.dashboard },
     { href: `/${locale}/masjid/members`, label: t.masjid },
     { href: `/${locale}/school/families`, label: t.school },
+    { href: `/${locale}/insurance`, label: t.insurance },
     { href: `/${locale}/settings`, label: t.settings },
   ];
 

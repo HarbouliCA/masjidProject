@@ -91,4 +91,58 @@ describe("security rules", () => {
     const db = env.unauthenticatedContext().firestore();
     await assertFails(db.collection("invoices").doc("inv-famA").get());
   });
+
+  const validInsurance = () => ({
+    fullName: "محمد أحمد",
+    identificationNumber: "X1234567Z",
+    registrationDate: new Date("2026-01-15T12:00:00Z"),
+    endDate: new Date("2026-12-31T12:00:00Z"),
+    mobileNumber: "600000000",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    createdBy: "admin1",
+  });
+
+  it("an unauthenticated client cannot read insurance", async () => {
+    const db = env.unauthenticatedContext().firestore();
+    await assertFails(db.collection("insurance").doc("i1").get());
+  });
+
+  it("a non-admin (teacher) cannot read insurance", async () => {
+    const db = env.authenticatedContext("t1", { role: "teacher" }).firestore();
+    await assertFails(db.collection("insurance").doc("i1").get());
+  });
+
+  it("a non-admin (teacher) cannot create insurance", async () => {
+    const db = env.authenticatedContext("t1", { role: "teacher" }).firestore();
+    await assertFails(db.collection("insurance").doc("i1").set(validInsurance()));
+  });
+
+  it("an admin can create a valid insurance record", async () => {
+    const db = env.authenticatedContext("admin1", { role: "admin" }).firestore();
+    await assertSucceeds(db.collection("insurance").doc("i1").set(validInsurance()));
+  });
+
+  it("an admin cannot create insurance with endDate before registrationDate", async () => {
+    const db = env.authenticatedContext("admin1", { role: "admin" }).firestore();
+    const bad = {
+      ...validInsurance(),
+      registrationDate: new Date("2026-06-01T12:00:00Z"),
+      endDate: new Date("2026-01-01T12:00:00Z"),
+    };
+    await assertFails(db.collection("insurance").doc("i1").set(bad));
+  });
+
+  it("an admin cannot create insurance with an empty fullName", async () => {
+    const db = env.authenticatedContext("admin1", { role: "admin" }).firestore();
+    const bad = { ...validInsurance(), fullName: "" };
+    await assertFails(db.collection("insurance").doc("i1").set(bad));
+  });
+
+  it("an admin can update and delete insurance", async () => {
+    const db = env.authenticatedContext("admin1", { role: "admin" }).firestore();
+    await db.collection("insurance").doc("i1").set(validInsurance());
+    await assertSucceeds(db.collection("insurance").doc("i1").update({ mobileNumber: "611111111" }));
+    await assertSucceeds(db.collection("insurance").doc("i1").delete());
+  });
 });

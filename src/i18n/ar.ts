@@ -63,6 +63,7 @@ export const ar = {
   status_paid: "مدفوع",
   status_waived: "معفى",
   status_active: "نشط",
+  status_expired: "منتهي",
   status_lapsed: "متوقف",
   status_never_paid: "لم يدفع أبداً",
   status_left: "منسحب",
@@ -199,6 +200,15 @@ export const ar = {
   revenue: "الإيرادات",
   incomeVsExpenses: "الإيرادات والمصروفات",
   studentsTeachersClasses: "الطلاب والمعلمون والفصول",
+  insurance: "التأمين",
+  fullName: "الاسم الكامل",
+  identificationNumber: "رقم الهوية",
+  registrationDate: "تاريخ التسجيل",
+  endOfRegistration: "تاريخ نهاية التسجيل",
+  mobileNumber: "رقم الجوال",
+  searchInsurance: "بحث بالاسم أو رقم الهوية أو الجوال…",
+  expiringSoon: "ينتهي قريباً",
+  insuranceEndBeforeStart: "تاريخ النهاية يجب أن يكون بعد تاريخ التسجيل",
 } as const;
 
 export type TranslationKey = keyof typeof ar;
