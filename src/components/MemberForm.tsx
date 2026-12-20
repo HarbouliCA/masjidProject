@@ -14,11 +14,13 @@ export function MemberForm({
   t,
   open,
   member,
+  defaultStartMonth,
   onClose,
 }: {
   t: Dictionary;
   open: boolean;
   member: Member | null;
+  defaultStartMonth?: string;
   onClose: () => void;
 }) {
   const { data: members = [] } = useMembers();
@@ -73,6 +75,7 @@ export function MemberForm({
           fullName: fullName.trim(),
           monthlyPledgeCents: cents,
           memberNumber: num,
+          startMonth: defaultStartMonth,
           phone: phone.trim() || undefined,
           nie: nie.trim() || undefined,
         });

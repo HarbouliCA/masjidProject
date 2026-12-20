@@ -6,6 +6,7 @@ import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
 import { getFirestoreDb } from "@/lib/firestore/client";
 import { stripUndefined } from "@/lib/sanitize";
 import { recordPayment, type PaymentMethod } from "@/lib/mutations";
+import { deriveObligationStatus } from "@/lib/ledger";
 import { parseEURToCents } from "@/lib/money";
 import type { Dictionary } from "@/i18n";
 import type { Cents, Scope } from "@/lib/schema";
@@ -67,14 +68,20 @@ export function RecordPaymentDialog({
           const pmRef = doc(db, "pledgeMonths", obId);
           const pmSnap = await getDoc(pmRef);
           if (pmSnap.exists()) {
-            await updateDoc(pmRef, { paidCents: cents });
+            await updateDoc(pmRef, {
+              paidCents: cents,
+              status: deriveObligationStatus(
+                (pmSnap.data().expectedCents as number | undefined) ?? ctx.expectedCents,
+                cents
+              ),
+            });
           } else {
             await setDoc(pmRef, stripUndefined({
               memberId: ctx.memberId,
               month: ctx.monthKey,
               expectedCents: ctx.expectedCents,
               paidCents: cents,
-              status: "partial", 
+              status: deriveObligationStatus(ctx.expectedCents, cents),
               notes: ""
             }));
           }

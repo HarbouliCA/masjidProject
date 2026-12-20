@@ -1,11 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMembers, usePledgeMonths } from "@/lib/data/hooks";
 import { MonthGrid, type MonthGridRow } from "../MonthGrid";
 import { RecordPaymentDialog, type PaymentContext } from "../RecordPaymentDialog";
 import { MemberForm } from "../MemberForm";
-import { MASJID_GRID_MONTHS } from "@/lib/grid";
+import {
+  BASE_MASJID_YEARS,
+  getAvailableMasjidYears,
+  getDefaultMasjidYear,
+  getMasjidGridMonths,
+} from "@/lib/grid";
 import { exportXLSX } from "@/lib/export";
 import { SearchInput } from "../SearchInput";
 import { matchesSearch } from "@/lib/search";
@@ -20,6 +25,14 @@ export function MembersGrid({ t }: { t: Dictionary }) {
   const [editingMember, setEditingMember] = useState<Member | null>(null);
   const [showArchived, setShowArchived] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedYear, setSelectedYear] = useState<number>(() => getDefaultMasjidYear());
+
+  const availableYears = useMemo(
+    () => getAvailableMasjidYears(pledgeMonths, [...BASE_MASJID_YEARS, selectedYear]),
+    [pledgeMonths, selectedYear]
+  );
+  const yearMonths = useMemo(() => getMasjidGridMonths(selectedYear), [selectedYear]);
+  const yearPrefix = `${selectedYear}-`;
 
   const archivedCount = members.filter((m) => m.isActive === false).length;
   const visibleMembers = members
@@ -38,7 +51,7 @@ export function MembersGrid({ t }: { t: Dictionary }) {
     number: m.memberNumber != null ? String(m.memberNumber) : undefined,
     hint: memberHint(m),
     cells: pledgeMonths
-      .filter((p) => p.memberId === m.id)
+      .filter((p) => p.memberId === m.id && p.month.startsWith(yearPrefix))
       .map((p) => ({
         month: p.month,
         expectedCents: p.expectedCents,
@@ -55,16 +68,20 @@ export function MembersGrid({ t }: { t: Dictionary }) {
   }
 
   function exportGrid() {
-    const header = [t.memberNumber, t.name, ...MASJID_GRID_MONTHS.map((m) => m.label)];
+    const header = [t.memberNumber, t.name, ...yearMonths.map((m) => m.label)];
     const body = visibleMembers.map((m) => [
       m.memberNumber != null ? String(m.memberNumber) : "",
       m.fullName,
-      ...MASJID_GRID_MONTHS.map((gm) => {
+      ...yearMonths.map((gm) => {
         const pm = pledgeMonths.find((p) => p.memberId === m.id && p.month === gm.key);
         return pm && pm.paidCents > 0 ? (pm.paidCents / 100).toString() : "";
       }),
     ]);
-    exportXLSX([header, ...body], "الشرط", "الشرط.xlsx");
+    exportXLSX(
+      [header, ...body],
+      `الشرط ${selectedYear}`,
+      `الشرط-${selectedYear}.xlsx`
+    );
   }
 
   return (
@@ -87,6 +104,19 @@ export function MembersGrid({ t }: { t: Dictionary }) {
           />
         </div>
         <div className="flex items-center gap-2">
+          <select
+            dir="ltr"
+            value={selectedYear}
+            onChange={(e) => setSelectedYear(Number(e.target.value))}
+            aria-label={t.year}
+            className="rounded-lg border border-nour-gold-300/60 bg-surface px-3 py-2 text-sm text-foreground tabular-nums focus:border-nour-gold-500 focus:outline-none"
+          >
+            {availableYears.map((year) => (
+              <option key={year} value={year}>
+                {year}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             onClick={exportGrid}
@@ -114,7 +144,7 @@ export function MembersGrid({ t }: { t: Dictionary }) {
         </div>
       ) : (
         <MonthGrid
-          months={MASJID_GRID_MONTHS}
+          months={yearMonths}
           rows={rows}
           labelHeader={t.members}
           numberHeader={t.memberNumber}
@@ -125,11 +155,10 @@ export function MembersGrid({ t }: { t: Dictionary }) {
           }}
           onCellClick={(rowId, cell, monthKey) => {
             const member = members.find((m) => m.id === rowId);
+            const monthName = yearMonths.find((m) => m.key === monthKey)?.label ?? monthKey;
             setContext({
               rowLabel: member?.fullName ?? rowId,
-              monthLabel:
-                MASJID_GRID_MONTHS.find((m) => m.key === monthKey)?.label ??
-                monthKey,
+              monthLabel: `${monthName} ${selectedYear}`,
               monthKey: monthKey,
               expectedCents: cell ? cell.expectedCents : (member?.monthlyPledgeCents ?? 1000),
               currentPaidCents: cell?.paidCents ?? 0,
@@ -150,6 +179,7 @@ export function MembersGrid({ t }: { t: Dictionary }) {
         t={t}
         open={formOpen}
         member={editingMember}
+        defaultStartMonth={`${selectedYear}-01`}
         onClose={() => setFormOpen(false)}
       />
     </>

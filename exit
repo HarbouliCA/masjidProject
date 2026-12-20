@@ -1,0 +1,166 @@
+warning: in the working copy of 'src/components/MemberForm.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/components/RecordPaymentDialog.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/components/lists/MembersGrid.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'src/lib/grid.ts', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/src/components/MemberForm.tsx b/src/components/MemberForm.tsx[m
+[1mindex d67732b..3e429b9 100644[m
+[1m--- a/src/components/MemberForm.tsx[m
+[1m+++ b/src/components/MemberForm.tsx[m
+[36m@@ -14,11 +14,13 @@[m [mexport function MemberForm({[m
+   t,[m
+   open,[m
+   member,[m
+[32m+[m[32m  defaultStartMonth,[m
+   onClose,[m
+ }: {[m
+   t: Dictionary;[m
+   open: boolean;[m
+   member: Member | null;[m
+[32m+[m[32m  defaultStartMonth?: string;[m
+   onClose: () => void;[m
+ }) {[m
+   const { data: members = [] } = useMembers();[m
+[36m@@ -73,6 +75,7 @@[m [mexport function MemberForm({[m
+           fullName: fullName.trim(),[m
+           monthlyPledgeCents: cents,[m
+           memberNumber: num,[m
+[32m+[m[32m          startMonth: defaultStartMonth,[m
+           phone: phone.trim() || undefined,[m
+           nie: nie.trim() || undefined,[m
+         });[m
+[1mdiff --git a/src/components/RecordPaymentDialog.tsx b/src/components/RecordPaymentDialog.tsx[m
+[1mindex 77fa81d..e4f615c 100644[m
+[1m--- a/src/components/RecordPaymentDialog.tsx[m
+[1m+++ b/src/components/RecordPaymentDialog.tsx[m
+[36m@@ -6,6 +6,7 @@[m [mimport { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";[m
+ import { getFirestoreDb } from "@/lib/firestore/client";[m
+ import { stripUndefined } from "@/lib/sanitize";[m
+ import { recordPayment, type PaymentMethod } from "@/lib/mutations";[m
+[32m+[m[32mimport { deriveObligationStatus } from "@/lib/ledger";[m
+ import { parseEURToCents } from "@/lib/money";[m
+ import type { Dictionary } from "@/i18n";[m
+ import type { Cents, Scope } from "@/lib/schema";[m
+[36m@@ -67,14 +68,20 @@[m [mexport function RecordPaymentDialog({[m
+           const pmRef = doc(db, "pledgeMonths", obId);[m
+           const pmSnap = await getDoc(pmRef);[m
+           if (pmSnap.exists()) {[m
+[31m-            await updateDoc(pmRef, { paidCents: cents });[m
+[32m+[m[32m            await updateDoc(pmRef, {[m
+[32m+[m[32m              paidCents: cents,[m
+[32m+[m[32m              status: deriveObligationStatus([m
+[32m+[m[32m                (pmSnap.data().expectedCents as number | undefined) ?? ctx.expectedCents,[m
+[32m+[m[32m                cents[m
+[32m+[m[32m              ),[m
+[32m+[m[32m            });[m
+           } else {[m
+             await setDoc(pmRef, stripUndefined({[m
+               memberId: ctx.memberId,[m
+               month: ctx.monthKey,[m
+               expectedCents: ctx.expectedCents,[m
+               paidCents: cents,[m
+[31m-              status: "partial", [m
+[32m+[m[32m              status: deriveObligationStatus(ctx.expectedCents, cents),[m
+               notes: ""[m
+             }));[m
+           }[m
+[1mdiff --git a/src/components/lists/MembersGrid.tsx b/src/components/lists/MembersGrid.tsx[m
+[1mindex a1a9e10..431d0d8 100644[m
+[1m--- a/src/components/lists/MembersGrid.tsx[m
+[1m+++ b/src/components/lists/MembersGrid.tsx[m
+[36m@@ -1,11 +1,16 @@[m
+ "use client";[m
+ [m
+[31m-import { useState } from "react";[m
+[32m+[m[32mimport { useMemo, useState } from "react";[m
+ import { useMembers, usePledgeMonths } from "@/lib/data/hooks";[m
+ import { MonthGrid, type MonthGridRow } from "../MonthGrid";[m
+ import { RecordPaymentDialog, type PaymentContext } from "../RecordPaymentDialog";[m
+ import { MemberForm } from "../MemberForm";[m
+[31m-import { MASJID_GRID_MONTHS } from "@/lib/grid";[m
+[32m+[m[32mimport {[m
+[32m+[m[32m  BASE_MASJID_YEARS,[m
+[32m+[m[32m  getAvailableMasjidYears,[m
+[32m+[m[32m  getDefaultMasjidYear,[m
+[32m+[m[32m  getMasjidGridMonths,[m
+[32m+[m[32m} from "@/lib/grid";[m
+ import { exportXLSX } from "@/lib/export";[m
+ import { SearchInput } from "../SearchInput";[m
+ import { matchesSearch } from "@/lib/search";[m
+[36m@@ -20,6 +25,14 @@[m [mexport function MembersGrid({ t }: { t: Dictionary }) {[m
+   const [editingMember, setEditingMember] = useState<Member | null>(null);[m
+   const [showArchived, setShowArchived] = useState(false);[m
+   const [searchQuery, setSearchQuery] = useState("");[m
+[32m+[m[32m  const [selectedYear, setSelectedYear] = useState<number>(() => getDefaultMasjidYear());[m
+[32m+[m
+[32m+[m[32m  const availableYears = useMemo([m
+[32m+[m[32m    () => getAvailableMasjidYears(pledgeMonths, [...BASE_MASJID_YEARS, selectedYear]),[m
+[32m+[m[32m    [pledgeMonths, selectedYear][m
+[32m+[m[32m  );[m
+[32m+[m[32m  const yearMonths = useMemo(() => getMasjidGridMonths(selectedYear), [selectedYear]);[m
+[32m+[m[32m  const yearPrefix = `${selectedYear}-`;[m
+ [m
+   const archivedCount = members.filter((m) => m.isActive === false).length;[m
+   const visibleMembers = members[m
+[36m@@ -38,7 +51,7 @@[m [mexport function MembersGrid({ t }: { t: Dictionary }) {[m
+     number: m.memberNumber != null ? String(m.memberNumber) : undefined,[m
+     hint: memberHint(m),[m
+     cells: pledgeMonths[m
+[31m-      .filter((p) => p.memberId === m.id)[m
+[32m+[m[32m      .filter((p) => p.memberId === m.id && p.month.startsWith(yearPrefix))[m
+       .map((p) => ({[m
+         month: p.month,[m
+         expectedCents: p.expectedCents,[m
+[36m@@ -55,16 +68,20 @@[m [mexport function MembersGrid({ t }: { t: Dictionary }) {[m
+   }[m
+ [m
+   function exportGrid() {[m
+[31m-    const header = [t.memberNumber, t.name, ...MASJID_GRID_MONTHS.map((m) => m.label)];[m
+[32m+[m[32m    const header = [t.memberNumber, t.name, ...yearMonths.map((m) => m.label)];[m
+     const body = visibleMembers.map((m) => [[m
+       m.memberNumber != null ? String(m.memberNumber) : "",[m
+       m.fullName,[m
+[31m-      ...MASJID_GRID_MONTHS.map((gm) => {[m
+[32m+[m[32m      ...yearMonths.map((gm) => {[m
+         const pm = pledgeMonths.find((p) => p.memberId === m.id && p.month === gm.key);[m
+         return pm && pm.paidCents > 0 ? (pm.paidCents / 100).toString() : "";[m
+       }),[m
+     ]);[m
+[31m-    exportXLSX([header, ...body], "الشرط", "الشرط.xlsx");[m
+[32m+[m[32m    exportXLSX([m
+[32m+[m[32m      [header, ...body],[m
+[32m+[m[32m      `الشرط ${selectedYear}`,[m
+[32m+[m[32m      `الشرط-${selectedYear}.xlsx`[m
+[32m+[m[32m    );[m
+   }[m
+ [m
+   return ([m
+[36m@@ -87,6 +104,19 @@[m [mexport function MembersGrid({ t }: { t: Dictionary }) {[m
+           />[m
+         </div>[m
+         <div className="flex items-center gap-2">[m
+[32m+[m[32m          <select[m
+[32m+[m[32m            dir="ltr"[m
+[32m+[m[32m            value={selectedYear}[m
+[32m+[m[32m            onChange={(e) => setSelectedYear(Number(e.target.value))}[m
+[32m+[m[32m            aria-label={t.year}[m
+[32m+[m[32m            className="rounded-lg border border-nour-gold-300/60 bg-surface px-3 py-2 text-sm text-foreground tabular-nums focus:border-nour-gold-500 focus:outline-none"[m
+[32m+[m[32m          >[m
+[32m+[m[32m            {availableYears.map((year) => ([m
+[32m+[m[32m              <option key={year} value={year}>[m
+[32m+[m[32m                {year}[m
+[32m+[m[32m              </option>[m
+[32m+[m[32m            ))}[m
+[32m+[m[32m          </select>[m
+           <button[m
+             type="button"[m
+             onClick={exportGrid}[m
+[36m@@ -114,7 +144,7 @@[m [mexport function MembersGrid({ t }: { t: Dictionary }) {[m
+         </div>[m
+       ) : ([m
+         <MonthGrid[m
+[31m-          months={MASJID_GRID_MONTHS}[m
+[32m+[m[32m          months={yearMonths}[m
+           rows={rows}[m
+           labelHeader={t.members}[m
+           numberHeader={t.memberNumber}[m
+[36m@@ -125,11 +155
